@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Thyroid Test Report – Dynamic</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root { --bg:#f5f7fa; --card:#fff; --pri:#0d6efd; --pri-d:#0b5ed7; --ok:#22863a; --bad:#d73a49; --muted:#6c757d;}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial}
+    .wrap{max-width:900px;margin:24px auto;padding:16px}
+    .card{background:var(--card);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.08);padding:20px;margin-bottom:16px}
+    h2{margin:0 0 12px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+    label{font-size:14px;color:#333;margin-bottom:4px;display:block}
+    input,select,textarea{width:100%;padding:10px 12px;border:1px solid #e3e8ef;border-radius:10px;font-size:14px;outline:none}
+    textarea{min-height:90px}
+    .btn{background:var(--pri);color:#fff;border:none;padding:10px 14px;border-radius:10px;cursor:pointer}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .btn:hover{background:var(--pri-d)}
+    .btn-ghost{background:#eef2ff;color:#333}
+    .hidden{display:none}
+    .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px}
+    .pos{color:var(--bad);font-weight:600}
+    .neg{color:var(--ok);font-weight:600}
+    .muted{color:var(--muted)}
+    .hr{height:1px;background:#eef0f4;margin:16px 0}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid #eef0f4;text-align:left;font-size:14px}
+    th{font-weight:600;background:#fafbff}
+    .flex{display:flex;gap:8px;flex-wrap:wrap}
+    .right{margin-left:auto}
+    .note{font-size:12px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+
+    <!-- Step 1: Patient info -->
+    <div class="card" id="step1">
+      <h2>Patient Information</h2>
+      <div class="row">
+        <div>
+          <label>Name</label>
+          <input id="name" type="text" placeholder="Patient name" />
+        </div>
+        <div>
+          <label>Age</label>
+          <input id="age" type="number" min="0" placeholder="Age in years" />
+        </div>
+      </div>
+      <div style="margin-top:12px;max-width:220px">
+        <label>Sex</label>
+        <select id="sex">
+          <option value="">Select…</option>
+          <option>Male</option>
+          <option>Female</option>
+        </select>
+      </div>
+      <div class="hr"></div>
+      <button class="btn" onclick="goStep2()">Next</button>
+    </div>
+
+    <!-- Step 2: Symptoms -->
+    <div class="card hidden" id="step2">
+      <h2>Symptoms</h2>
+      <textarea id="symptoms" placeholder="Describe symptoms here (e.g., fatigue, weight changes, palpitations)…"></textarea>
+      <div class="hr"></div>
+      <div class="flex">
+        <button class="btn-ghost btn" onclick="backStep1()">Back</button>
+        <button class="btn right" onclick="goStep3()">Next</button>
+      </div>
+    </div>
+
+    <!-- Step 3: Tests -->
+    <div class="card hidden" id="step3">
+      <h2>Test Inputs</h2>
+
+      <!-- Dynamic test list table -->
+      <div class="note" style="margin-bottom:8px">
+        Enter patient values for each test. “Positive” means outside normal based on the rule.
+      </div>
+      <div style="overflow:auto">
+        <table id="testsTable">
+          <thead>
+            <tr>
+              <th>Test</th>
+              <th>Unit</th>
+              <th>Normal Range</th>
+              <th>Rule</th>
+              <th>Patient Value</th>
+            </tr>
+          </thead>
+          <tbody id="testsBody"><!-- rows injected --></tbody>
+        </table>
+      </div>
+
+      <!-- Add new test -->
+      <div class="hr"></div>
+      <h3 style="margin:0 0 8px">Add More Tests</h3>
+      <div class="row3">
+        <div>
+          <label>Test Name</label>
+          <input id="newName" placeholder="e.g., TSH" />
+        </div>
+        <div>
+          <label>Unit</label>
+          <input id="newUnit" placeholder="e.g., µIU/mL" />
+        </div>
+        <div>
+          <label>Normal Low → High</label>
+          <input id="newRange" placeholder="e.g., 0.4 - 4.0" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div>
+          <label>Positive Rule</label>
+          <select id="newRule">
+            <option value="above">Positive if value > High</option>
+            <option value="below">Positive if value < Low</option>
+          </select>
+        </div>
+        <div>
+          <label>Start with value?</label>
+          <input id="newValue" type="number" placeholder="optional" />
+        </div>
+      </div>
+      <div class="flex" style="margin-top:10px">
+        <button class="btn" onclick="addNewTest()">Add Test</button>
+        <span class="note">Tip: You can add as many tests as you like.</span>
+      </div>
+
+      <div class="hr"></div>
+      <div class="flex">
+        <button class="btn-ghost btn" onclick="backStep2()">Back</button>
+        <button class="btn right" onclick="showReport()">Generate Report</button>
+      </div>
+    </div>
+
+    <!-- Report -->
+    <div class="card hidden" id="result">
+      <h2>Final Report</h2>
+      <div id="patientBlock" style="margin-bottom:8px"></div>
+      <div id="symptomsBlock" class="note" style="white-space:pre-wrap"></div>
+      <div class="hr"></div>
+
+      <h3 style="margin:0 0 8px">Test Results</h3>
+      <div style="overflow:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Test</th>
+              <th>Unit</th>
+              <th>Normal Range</th>
+              <th>Rule</th>
+              <th>Value</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="reportBody"></tbody>
+        </table>
+      </div>
+
+      <canvas id="reportChart" height="280" style="margin-top:16px"></canvas>
+
+      <div class="hr"></div>
+      <div class="flex">
+        <button class="btn-ghost btn" onclick="backStep3()">Back</button>
+        <button class="btn right" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+  // -------- Data model --------
+  const tests = [
+    // Your provided defaults
+    { name: "TT4", unit: "µg/dL", low: 4.5, high: 12.5, rule: "above", value: "" },
+    { name: "T4U", unit: "%",     low: 25,  high: 38,   rule: "above", value: "" },
+    { name: "FTI", unit: "",       low: 1.4, high: 4.2,  rule: "above", value: "" },
+    { name: "TBG", unit: "mg/L",   low: 12,  high: 30,   rule: "above", value: "" },
+  ];
+
+  const el = id => document.getElementById(id);
+  const show = id => el(id).classList.remove("hidden");
+  const hide = id => el(id).classList.add("hidden");
+
+  // -------- Navigation --------
+  function goStep2(){
+    const name = el("name").value.trim();
+    const age = el("age").value.trim();
+    const sex = el("sex").value.trim();
+    if(!name || !age || !sex){ alert("Please fill Name, Age and Sex."); return; }
+    hide("step1"); show("step2");
+  }
+  function backStep1(){ hide("step2"); show("step1"); }
+  function goStep3(){ hide("step2"); renderTestsTable(); show("step3"); }
+  function backStep2(){ hide("step3"); show("step2"); }
+  function backStep3(){ hide("result"); show("step3"); }
+
+  // -------- Tests table (Step 3) --------
+  function renderTestsTable(){
+    const body = el("testsBody");
+    body.innerHTML = "";
+    tests.forEach((t, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${t.name}</td>
+        <td>${t.unit || "-"}</td>
+        <td>${fmtRange(t.low, t.high)}</td>
+        <td>${t.rule === "above" ? "Positive if > High" : "Positive if < Low"}</td>
+        <td>
+          <input type="number" step="any" value="${t.value ?? ""}" 
+                 oninput="tests[${i}].value = this.value ? parseFloat(this.value) : ''" />
+        </td>
+      `;
+      body.appendChild(tr);
+    });
+  }
+
+  function addNewTest(){
+    const name = el("newName").value.trim();
+    const unit = el("newUnit").value.trim();
+    const range = el("newRange").value.trim();
+    const rule = el("newRule").value;
+    const valueRaw = el("newValue").value;
+
+    if(!name || !range){ alert("Please provide at least Test Name and Normal Range."); return; }
+
+    const parts = range.split("-").map(s => parseFloat(s.trim()));
+    if(parts.length !== 2 || parts.some(isNaN)){ alert("Enter range like: 0.4 - 4.0"); return; }
+
+    const value = valueRaw === "" ? "" : parseFloat(valueRaw);
+
+    tests.push({ name, unit, low: parts[0], high: parts[1], rule, value });
+    el("newName").value = ""; el("newUnit").value = ""; el("newRange").value = "";
+    el("newValue").value = "";
+    renderTestsTable();
+  }
+
+  function fmtRange(lo, hi){ return `${lo} – ${hi}`; }
+
+  function evalStatus(t){
+    const v = t.value;
+    if(v === "" || isNaN(v)) return { label:"Not entered", cls:"muted" };
+    if(t.rule === "above"){
+      return v > t.high ? { label:"Positive", cls:"pos" } : { label:"Normal", cls:"neg" };
+    }else{
+      return v < t.low ? { label:"Positive", cls:"pos" } : { label:"Normal", cls:"neg" };
+    }
+  }
+
+  // -------- Report --------
+  let chartInstance = null;
+
+  function showReport(){
+    // Validate at least one value entered
+    const anyValue = tests.some(t => t.value !== "" && !isNaN(t.value));
+    if(!anyValue){ if(!confirm("You didn’t enter any test values. Continue to report?")) return; }
+
+    // Patient header
+    const patientHtml = `
+      <div><strong>Name:</strong> ${el("name").value}</div>
+      <div><strong>Age:</strong> ${el("age").value}</div>
+      <div><strong>Sex:</strong> ${el("sex").value}</div>
+    `;
+    el("patientBlock").innerHTML = patientHtml;
+    el("symptomsBlock").textContent = `Symptoms: ${el("symptoms").value || "Not provided"}`;
+
+    // Results table
+    const tbody = el("reportBody");
+    tbody.innerHTML = "";
+    tests.forEach(t => {
+      const st = evalStatus(t);
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${t.name}</td>
+        <td>${t.unit || "-"}</td>
+        <td>${fmtRange(t.low, t.high)}</td>
+        <td>${t.rule === "above" ? "Positive if > High" : "Positive if < Low"}</td>
+        <td>${t.value === "" ? "<span class='muted'>—</span>" : t.value}</td>
+        <td><span class="${st.cls}">${st.label}</span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    // Build chart datasets
+    const labels = tests.map(t => t.name);
+    const values = tests.map(t => (t.value === "" ? null : t.value));
+    // For each test, plot the threshold used for "positive"
+    const thresholds = tests.map(t => t.rule === "above" ? t.high : t.low);
+
+    // Show report
+    hide("step3"); show("result");
+
+    // Draw chart
+    const ctx = document.getElementById("reportChart").getContext("2d");
+    if(chartInstance){ chartInstance.destroy(); }
+    chartInstance = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Patient Value",
+            data: values,
+            backgroundColor: "rgba(54, 162, 235, 0.7)"
+          },
+          {
+            label: "Decision Threshold",
+            data: thresholds,
+            backgroundColor: "rgba(255, 99, 132, 0.7)"
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        scales: { y: { beginAtZero: true } },
+        plugins: { legend: { position: "top" } }
+      }
+    });
+  }
+</script>
+</body>
+</html>
